@@ -38,7 +38,8 @@ Turf has no classes, inheritance, interfaces, exceptions, closures, iterators, t
 | C `for(;;)`, `while(1)` | `while true { ... }` |
 | `switch` / `match` | `compare x { matches A: ... done otherwise: ... }` (no fallthrough; stack headers for "case A: case B:") |
 | ternary `c ? a : b` | `c give a otherwise b` (parenthesize inside assignments) |
-| lambda / closure | named top-level function + function value. Captured state becomes an explicit parameter or a struct field |
+| lambda (captures nothing) | `fn(x: int): int { return x + 1; }`: typed parameters, written return type, a block with `return` |
+| closure (captures locals) | a lambda or named function that takes the captured values as parameters, or a struct holding them next to the function value (below) |
 | callbacks with context | a struct `{ ctx: Data, f: fn(Data, int): int }`, call `s.f(s.ctx, x)` |
 | `(int)x`, `int(x)`, `x as i64` | `x to int` |
 | `str(n)`, `n.toString()` | `n to string` |
@@ -136,7 +137,7 @@ fn invoke(s: Scaler, x: int): int {
 fn main(): int {
     mut s: Scaler = Scaler::default();
     s.factor = 3;
-    s.apply = mul;
+    s.apply = mul;                   // or: fn(factor: int, x: int): int { return factor * x; }
     printline(invoke(s, 14));        // 42
     return 0;
 }

@@ -318,7 +318,12 @@ fn main(): int {
 - **Function values:** `fn(A, B): R`. You can pass, store, return and put them in arrays: `(fn(int): int)[2]`.
   - They must be plain names that are visible bare. Overloaded names are E125, and qualified names like `m::f` are E137 (import the name or wrap it).
   - A generic function can be used as a value where the target function type fixes `T`.
-  - There are **no lambdas or closures**. State must travel as explicit arguments or struct fields.
+- **Lambdas:** `fn(x: int): int { return x + 1; }` is an expression whose value is a function value. Store it (`immut inc = fn(x: int): int { return x + 1; };`), pass it (`fold(xs, fn(a: int, b: int): int { return a + b; }, 0)`), or put it in a field.
+  - Every parameter has a type, the return type is written, and the body is a block with `return`. There is no arrow form and no implicit return: `(x) => x + 1`, `|x| x + 1`, `lambda x: x + 1` and `fn(...): T => e` are errors whose hint shows the `fn` form.
+  - A lambda **captures nothing**. Using a local of the enclosing function inside it is E040 ("a local of the function around it"). Pass the value as a parameter, or keep it in a struct field next to the function value. Named functions and module constants are fine; a function value held in a local is a local too, so pass it in.
+  - No type parameters of its own (`fn<T>(` is E108). Inside a generic function it can use that function's `T`.
+  - A lambda has no name, so it cannot call itself. Use a named function for recursion. Diagnostics call it "the lambda at line N".
+  - Its value is one plain function pointer, like a named function's, so it can go to an `extern fn` that takes a function type.
 - **UFCS:** `x.f(args)` calls `f(x, args)` when `x`'s type has no method named `f`.
   - The receiver must match the first parameter exactly (except that `T[N]` fits `T[]`). Other arguments may widen.
   - Dot syntax reaches any visible (`pub`) free function in the program, not only those imported by this file.
