@@ -37,12 +37,12 @@ Exit statuses: 0 means success, 1 means a reported problem (compile error, faile
 
 ### Compiler fixes, diagnostics and `--smart`
 
-* **The compiler's own diagnostics are the source of truth** and need nothing extra. Each one has a stable code and name `[E0NN · name]` (`[E040 · unknown name]`), a plain-language message that starts "I cannot ..." or "I expected ...", `Note:` lines pointing at related places, often a `Hint:` with the exact fix, and a snippet whose labelled spans (`^~~~` primary, `---` secondary) say what each underlined piece is. "Did you mean" hints for misspelled names are reliable: they come from edit distance over names actually in scope.
-* **A `Fix:` block is a compiler-checked edit** (TurfLang 2.1.0 and later, every build, no flag, no model). When an error has exactly one right edit, the diagnostic ends with it:
+* **The compiler's own diagnostics are the source of truth** and need nothing extra. Each one opens with a plain-language message (`● I cannot find anything named `countr`.`), then a code line with a stable code and name and the place (`error [E040] unknown name · p.tr:3:5`), a snippet whose labelled spans (`━━━` primary, `───` secondary) say what each underlined piece is, `Note:` lines pointing at related places, and often a `Hint:` with the exact fix. "Did you mean" hints for misspelled names are reliable: they come from edit distance over names actually in scope.
+* **A `Fix:` block is a compiler-checked edit** (TurfLang 2.1.0 and later, every build, no flag, no model). When an error has exactly one right edit, it follows the hint:
   ```text
     Fix: replace 'countr' with 'counter'
     3 │     counter += 1;
-      │     ~~~~~~~
+      │     ━━━━━━━
   ```
   Before printing it, the compiler applied the edit to a copy of the program and checked it again: the error is gone and no new error appeared. **Apply it as written**, then re-check. It covers a misspelled name with one close match (variable, function, method, field, type, enum variant, module symbol, keyword), `.` vs `::`, a stray `static` or `pub`, `immut` → `mut` at the declaration of a variable you assign to, a missing `;`, a generic method's missing `<T>`, a call with one argument too many (when exactly one removal fits) or too few (a variable named like the missing parameter: `pass 'b' as argument 2`), and a function with no return type (`declare the return type ': void'`). Some warnings carry a `Fix:` too (E174-E177, E179). No `Fix:` means more than one edit is plausible: the `Hint:` names the candidates, and you choose.
   * **A `Fix:` can be `plausible`.** The compiler scores each fix on what the edit does. When it deletes calls or `return`s, changes another declaration, adds `unsafe`/`mem::`/`fs`/`os` use, adds a warning, rewrites many tokens, or is one of several that pass, a `Check before applying: ...` line under the `Fix:` says why. Read that line before applying. A fix without it is `proven` (the compiler's) or `verified` (the model's).
