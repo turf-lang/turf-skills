@@ -45,7 +45,7 @@ An error with exactly one right edit also gets a `Fix:` block after the hint (Tu
   3 │     countr += 1;
     │     ━━━━━━ nothing of this name is in scope
 
-  Hint: Use a name from this file: `counter`
+  Hint: Write `counter` instead.
   Fix: replace 'countr' with 'counter'              ← the edit, in words
   3 │     counter += 1;                               ← the line as it reads after it
     │     ━━━━━━━                                     ← the text the edit wrote
