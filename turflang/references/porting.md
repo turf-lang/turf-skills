@@ -1,6 +1,6 @@
 # Porting code into (and out of) TurfLang
 
-Turf has no classes, inheritance, interfaces, exceptions, closures, iterators, threads, unsigned integers, implicit conversions, or null strings. Everything below shows what to use instead. Port **module by module**, `turf check` each file as you go (`--module` for non-main files), and carry the original test cases over as Turf tests (`projects-and-testing.md`). Diff program outputs against the original.
+Turf has no classes, inheritance, interfaces, exceptions, iterators, threads, unsigned integers, implicit conversions, or null strings. Everything below shows what to use instead. Port **module by module**, `turf check` each file as you go (`--module` for non-main files), and carry the original test cases over as Turf tests (`projects-and-testing.md`). Diff program outputs against the original.
 
 ## 1. Idiom map
 
@@ -38,8 +38,8 @@ Turf has no classes, inheritance, interfaces, exceptions, closures, iterators, t
 | C `for(;;)`, `while(1)` | `while true { ... }` |
 | `switch` / `match` | `compare x { matches A: ... done otherwise: ... }` (no fallthrough; stack headers for "case A: case B:") |
 | ternary `c ? a : b` | `c give a otherwise b` (parenthesize inside assignments) |
-| lambda (captures nothing) | `fn(x: int): int { return x + 1; }`: typed parameters, written return type, a block with `return` |
-| closure (captures locals) | a lambda or named function that takes the captured values as parameters, or a struct holding them next to the function value (below) |
+| lambda | `fn(x: int): int { return x + 1; }`: typed parameters, written return type, a block with `return` |
+| closure (captures locals) | the same lambda: it captures a copy of each local it names. A closure that mutates captured state: capture a `&T` from `heap(...)` (or a `List`) and write through it; assigning a captured name is E198 |
 | callbacks with context | a struct `{ ctx: Data, f: fn(Data, int): int }`, call `s.f(s.ctx, x)` |
 | `(int)x`, `int(x)`, `x as i64` | `x to int` |
 | `str(n)`, `n.toString()` | `n to string` |
@@ -119,7 +119,9 @@ fn main(): int {
 }
 ```
 
-### Interface → function values (open set) and closures → explicit context
+### Interface → function values (open set)
+
+A closure over the context works too (`s.apply = fn(x: int): int { return factor * x; };` with `factor` a local); the struct form below keeps the context visible and changeable.
 
 ```turflang
 struct Scaler {
@@ -207,7 +209,7 @@ Return `!T` (with an error such as `error NotFound;`) and let the caller choose 
 
 ## 3. Porting workflow for a whole codebase
 
-1. **Inventory:** list the modules, data types, external dependencies (files, network, C libraries), and anything without a Turf equivalent (threads, reflection, dynamic typing, closures).
+1. **Inventory:** list the modules, data types, external dependencies (files, network, C libraries), and anything without a Turf equivalent (threads, reflection, dynamic typing).
 2. **Design the data first:** structs, enums, `error` types, ownership (what is a value, what is shared via `&T` or `heap`, what is a collection handle).
 3. **Map files to modules:** one `.tr` per source module, with names that don't clash with stdlib modules (`list`, `map`, `json`, `strings`, `io`, `os`, `fs`, `time`, `random`, `mem`, `test`, `http`, `net`, `set`, `stack`, `queue`, `math`, `sys`, `array`, `char`, `int`, `double`, `bool`, `hashing`). Mark the API `pub`, fields included.
 4. **Port leaf modules first** (no dependencies), and `turf check --module` each one before moving up.

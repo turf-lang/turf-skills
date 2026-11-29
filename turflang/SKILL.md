@@ -1,6 +1,6 @@
 ---
 name: turflang
-description: Write, read, debug, fix, test and port code in TurfLang (Turf), the statically typed LLVM-compiled language with `.tr` files, `turf`/`turfc` compilers, `turf.toml` projects and the `--smart` local-model diagnostics. Use whenever a task touches `.tr` files, Turf syntax, Turf compile errors (E001–E197), runtime panics, the Turf standard library, `turf test`, or rewriting code into or out of Turf.
+description: Write, read, debug, fix, test and port code in TurfLang (Turf), the statically typed LLVM-compiled language with `.tr` files, `turf`/`turfc` compilers, `turf.toml` projects and the `--smart` local-model diagnostics. Use whenever a task touches `.tr` files, Turf syntax, Turf compile errors (E001–E200), runtime panics, the Turf standard library, `turf test`, or rewriting code into or out of Turf.
 ---
 
 # TurfLang
@@ -171,7 +171,7 @@ Comments are `//` only: there are **no `/* */` block comments** (E103). Statemen
 - `defer stmt;` runs when the **enclosing block** exits (LIFO), on return/break/continue/error paths, **but not on a panic**. Use it to close sockets and release resources.
 
 **Functions, methods, modules**
-- `fn name(a: T, b: U): R { }`. The return type is mandatory (`: void`). A non-void function must return on every path (E009). Nested functions are not allowed. A function value has a type like `fn(int, int): int`: name a function, or write a lambda `fn(a: int, b: int): int { return a + b; }`. A lambda captures nothing: a local of the enclosing function inside it is E040, so pass it as a parameter.
+- `fn name(a: T, b: U): R { }`. The return type is mandatory (`: void`). A non-void function must return on every path (E009). Nested functions are not allowed. A function value has a type like `fn(int, int): int`: name a function, or write a lambda `fn(a: int, b: int): int { return a + b; }`. A lambda captures a copy of each enclosing local it uses (`self` too) and may be returned; assigning to a captured name is E198, so share mutable state through a `heap(...)` reference or a `List`.
 - Parameters are **copies**, structs and fixed arrays included. To mutate the caller's value, take `&T` and pass `&v`. Methods receive `self` by reference. An unsized array parameter `T[]` is a view, so writes reach the caller.
 - Methods are declared outside the struct as `fn Type.method(...)`; a static method (no `self`, called `Type::method()`) is `static fn Type.method(...)`. Methods of a generic struct repeat the type parameters: `fn<T> Box.get(): T` (E138 without them).
 - Structs are built only with `T::default()` or `T::new(...)` (when you wrote `fn T.new`). **Struct literals such as `Point { x: 1 }` do not exist** (E113).
@@ -241,7 +241,7 @@ Comments are `//` only: there are **no `/* */` block comments** (E103). Statemen
 Read `references/porting.md`. In short:
 - map classes to a struct plus `fn Type.method` plus `new`;
 - map exceptions to `error` types plus `!T`/`recover`/`try`;
-- map null to `&?T`; a lambda that captures nothing becomes `fn(x: int): int { return ...; }`, and one that captures becomes a function taking the captured values as parameters;
+- map null to `&?T`; a lambda or closure becomes `fn(x: int): int { return ...; }` (it captures the locals it names, by copy; captured state it changes goes through a `heap(...)` reference or a `List`);
 - map dynamic arrays to `List<T>` and dicts to `Map<K, V>`;
 - map C pointers to `&T`, `&?T` or indices into a `List`.
 

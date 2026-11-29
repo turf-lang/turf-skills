@@ -320,10 +320,14 @@ fn main(): int {
   - A generic function can be used as a value where the target function type fixes `T`.
 - **Lambdas:** `fn(x: int): int { return x + 1; }` is an expression whose value is a function value. Store it (`immut inc = fn(x: int): int { return x + 1; };`), pass it (`fold(xs, fn(a: int, b: int): int { return a + b; }, 0)`), or put it in a field.
   - Every parameter has a type, the return type is written, and the body is a block with `return`. There is no arrow form and no implicit return: `(x) => x + 1`, `|x| x + 1`, `lambda x: x + 1` and `fn(...): T => e` are errors whose hint shows the `fn` form.
-  - A lambda **captures nothing**. Using a local of the enclosing function inside it is E040 ("a local of the function around it"). Pass the value as a parameter, or keep it in a struct field next to the function value. Named functions and module constants are fine; a function value held in a local is a local too, so pass it in.
+  - A lambda **captures** the locals and parameters of the enclosing function (`self` too) that it names: it keeps its own copy of each, taken when the lambda is created, so it can be returned (`fn make_adder(n: int): fn(int): int { return fn(x: int): int { return x + n; }; }`). Later changes to the local are not seen.
+  - A number, struct or fixed array is copied; a `&T`, a collection (`List`, `Map`, ...) or a string is copied as a handle to the same object.
+  - Assigning to a captured name, or to a field or element of a captured struct or array, is E198. To share state the lambda changes, capture a `&T` from `heap(...)` or a `List` and write through it.
+  - Capturing `&local` (or a struct holding one) or a `T[]` parameter is E199. Use `heap(...)`.
   - No type parameters of its own (`fn<T>(` is E108). Inside a generic function it can use that function's `T`.
   - A lambda has no name, so it cannot call itself. Use a named function for recursion. Diagnostics call it "the lambda at line N".
-  - Its value is one plain function pointer, like a named function's, so it can go to an `extern fn` that takes a function type.
+  - A lambda that captures nothing is one plain function pointer, like a named function's, so it can go to an `extern fn` that takes a function type. A capturing one written there is E200; one passed through a variable panics at run time.
+  - `==` on function values is identity: the same code and the same captured values (a copy of a closure equals it).
 - **UFCS:** `x.f(args)` calls `f(x, args)` when `x`'s type has no method named `f`.
   - The receiver must match the first parameter exactly (except that `T[N]` fits `T[]`). Other arguments may widen.
   - Dot syntax reaches any visible (`pub`) free function in the program, not only those imported by this file.

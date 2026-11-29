@@ -12,7 +12,7 @@ turf check                    # in a project: every module + main
 
 1. **Apply every `Fix:` block** (section 2): the compiler has already checked each one. Then fix the **first** remaining error of each file first. Later errors are often consequences of it, although the compiler already drops repeated diagnostics on the same line.
 2. **Errors arrive in phases:** lexing/parsing → name resolution → type checking → flow analysis (missing returns, definite assignment, escapes, unreachable code). A file with a syntax error does not report its type errors yet. Expect new errors after each round; that is progress.
-3. When the one-line message is not enough, `turf explain E0NN` prints the full page with a wrong example and its fix. Run it before patching any code whose last line says `Read this one in full before you patch it`: E010, E017, E018, E035, E036, E069, E086, E088, E089, E121, E130.
+3. When the one-line message is not enough, `turf explain E0NN` prints the full page with a wrong example and its fix. Run it before patching any code whose last line says `Read this one in full before you patch it`: E010, E017, E018, E035, E036, E069, E086, E088, E089, E121, E130, E199.
 4. **E121 is an internal compiler error.** It is not your bug. Simplify the construct, work around it, and report it.
 5. Re-check until it is clean. Warnings do not fail the build by default (exit status 0), but fix them anyway. To change how the build treats one warning, give its code a lint level (section 5): `--allow E163` hides it, `--deny E163` makes it an error. A name starting with `_` is the convention for an intentionally unused variable.
 
