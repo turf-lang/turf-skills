@@ -190,7 +190,7 @@ Turf compiler diagnostics carry stable identifiers `E001` through `E200`: a code
 | E117 | InvalidErrorDeclarationError | `error` declaration mixing bare `;` form with a `{ ... }` variant list. | Pick one: `error NotFound;` or `error IOError { NotFound, Closed }`. |
 | E119 | MissingEntryPointError | No `main` function in the compiled file (missing, misspelled, or file is a module). | Define `fn main(): int { return 0; }`; for a module use `turf check --module file.tr`. |
 | E128 | MissingInitializerError | `immutable` without value, or `guess` without initializer or in parameter, return type or field; also an array of non-null references `(&T)[N]` or an unsized local `T[]` with no initializer. | Give a value: `mut x: guess = 5;`; otherwise write the type: `mut x: int;`. |
-| E129 | NothingToInferError | `guess` initializer has no usable type (`null`, void call, `List::default()`), or generic `T` unused in parameters; or a size parameter `N` that no array argument or target type fixes (`mut d = fill(0);`). | State the type: `mut a: &?Point = null;`, `List<int>::default()`, `mut d: int[4] = fill(0);`; use `T` in a parameter. |
+| E129 | NothingToInferError | `guess` initializer has no usable type (`null`, void call, `List::default()`); a call to `fn<T> make(): T` with no `make::<int>()` and no typed place (`mut x = make();`); a generic `T` unused in the whole signature; or a size parameter `N` that no array argument or target type fixes (`mut d = fill(0);`). | State the type: `mut a: &?Point = null;`, `List<int>::default()`, `mut d: int[4] = fill(0);`, `mut x: int = make();`. |
 | E136 | InvalidModuleQualifierError | Two module names in a row, e.g. `mem::io::printline`. | Use the module that has the function: `io::printline("hi")`. |
 | E138 | MissingTypeArgumentsError | Generic type used without type arguments, e.g. `mut b: Box = ...`, or `Box::default()` used directly as a receiver (`Box::default().get()`), where nothing says which `Box`. | Give type arguments: `Box<int>`; methods of generic structs repeat parameters: `fn<T> Box.get(): T`. |
 | E145 | ModuleNotImportedError | `module::name` spelled in a file that never imported the module itself. | Add the exact import the error prints, e.g. `import list;`; `import list::List;` does not allow `list::List`. |
@@ -439,9 +439,11 @@ immutable PI: double = 3.14159;
 // wrong
 mut a: guess = null;
 mut c: guess = List::default();
+mut e = make();          // fn<T> make(): T
 // right
 mut a: &?Point = null;
 mut c: List<int> = List<int>::default();
+mut e: int = make();
 ```
 
 ### E110 ExpectedKeywordError: A specific word or symbol is missing (message names it)
