@@ -1,6 +1,6 @@
 {
   "name": "turflang-skills",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Agent skills for TurfLang: install the turflang skill into Claude Code, Cursor, Codex and 70+ other coding agents.",
   "keywords": [
     "turf",
