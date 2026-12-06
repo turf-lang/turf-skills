@@ -161,6 +161,7 @@ fn main(): int {
   - they do **not** run on a panic;
   - you cannot defer a block or a declaration;
   - a deferred statement cannot `return`/`break`/`continue` out of itself (E083) or use `try` (E095). Resolve fallible cleanup inside it: `defer close(f) recover run { ... };`;
+  - a deferred statement is never itself a `defer` (`defer defer x = 1;` is E103; `Fix:` removes one); a loop inside a deferred statement may `defer` in its own body;
   - a deferred loop needs a `;` after its `}`.
 
 ## 6. `compare` and patterns
