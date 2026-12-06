@@ -1,6 +1,6 @@
 ---
 name: turflang
-description: Write, read, debug, fix, test and port code in TurfLang (Turf), the statically typed LLVM-compiled language with `.tr` files, `turf`/`turfc` compilers, `turf.toml` projects and the `--smart` local-model diagnostics. Use whenever a task touches `.tr` files, Turf syntax, Turf compile errors (E001–E197), runtime panics, the Turf standard library, `turf test`, or rewriting code into or out of Turf.
+description: Write, read, debug, fix, test and port code in TurfLang (Turf), the statically typed LLVM-compiled language with `.tr` files, `turf`/`turfc` compilers, `turf.toml` projects and the `--smart` local-model diagnostics. Use whenever a task touches `.tr` files, Turf syntax, Turf compile errors (E001–E200), runtime panics, the Turf standard library, `turf test`, or rewriting code into or out of Turf.
 ---
 
 # TurfLang
@@ -37,12 +37,12 @@ Exit statuses: 0 means success, 1 means a reported problem (compile error, faile
 
 ### Compiler fixes, diagnostics and `--smart`
 
-* **The compiler's own diagnostics are the source of truth** and need nothing extra. Each one has a stable code and name `[E0NN · name]` (`[E040 · unknown name]`), a plain-language message that starts "I cannot ..." or "I expected ...", `Note:` lines pointing at related places, often a `Hint:` with the exact fix, and a snippet whose labelled spans (`^~~~` primary, `---` secondary) say what each underlined piece is. "Did you mean" hints for misspelled names are reliable: they come from edit distance over names actually in scope.
-* **A `Fix:` block is a compiler-checked edit** (TurfLang 2.1.0 and later, every build, no flag, no model). When an error has exactly one right edit, the diagnostic ends with it:
+* **The compiler's own diagnostics are the source of truth** and need nothing extra. Each one opens with a plain-language message (`● I cannot find anything named `countr`.`), then a code line with a stable code and name and the place (`error [E040] unknown name · p.tr:3:5`), a snippet whose labelled spans (`━━━` primary, `───` secondary) say what each underlined piece is, `Note:` lines pointing at related places, and often a `Hint:` with the exact fix. "Did you mean" hints for misspelled names are reliable: they come from edit distance over names actually in scope.
+* **A `Fix:` block is a compiler-checked edit** (TurfLang 2.1.0 and later, every build, no flag, no model). When an error has exactly one right edit, it follows the hint:
   ```text
     Fix: replace 'countr' with 'counter'
     3 │     counter += 1;
-      │     ~~~~~~~
+      │     ━━━━━━━
   ```
   Before printing it, the compiler applied the edit to a copy of the program and checked it again: the error is gone and no new error appeared. **Apply it as written**, then re-check. It covers a misspelled name with one close match (variable, function, method, field, type, enum variant, module symbol, keyword), `.` vs `::`, a stray `static` or `pub`, `immut` → `mut` at the declaration of a variable you assign to, a missing `;`, a generic method's missing `<T>`, a call with one argument too many (when exactly one removal fits) or too few (a variable named like the missing parameter: `pass 'b' as argument 2`), and a function with no return type (`declare the return type ': void'`). Some warnings carry a `Fix:` too (E174-E177, E179). No `Fix:` means more than one edit is plausible: the `Hint:` names the candidates, and you choose.
   * **A `Fix:` can be `plausible`.** The compiler scores each fix on what the edit does. When it deletes calls or `return`s, changes another declaration, adds `unsafe`/`mem::`/`fs`/`os` use, adds a warning, rewrites many tokens, or is one of several that pass, a `Check before applying: ...` line under the `Fix:` says why. Read that line before applying. A fix without it is `proven` (the compiler's) or `verified` (the model's).
@@ -171,9 +171,9 @@ Comments are `//` only: there are **no `/* */` block comments** (E103). Statemen
 - `defer stmt;` runs when the **enclosing block** exits (LIFO), on return/break/continue/error paths, **but not on a panic**. Use it to close sockets and release resources.
 
 **Functions, methods, modules**
-- `fn name(a: T, b: U): R { }`. The return type is mandatory (`: void`). A non-void function must return on every path (E009). Nested functions are not allowed, and neither are lambdas or closures. Pass a named function as a value: `fn(int, int): int`.
+- `fn name(a: T, b: U): R { }`. The return type is mandatory (`: void`). A non-void function must return on every path (E009). Nested functions are not allowed. A function value has a type like `fn(int, int): int`: name a function, or write a lambda `fn(a: int, b: int): int { return a + b; }`. A lambda captures a copy of each enclosing local it uses (`self` too) and may be returned; assigning to a captured name is E198, so share mutable state through a `heap(...)` reference or a `List`.
 - Parameters are **copies**, structs and fixed arrays included. To mutate the caller's value, take `&T` and pass `&v`. Methods receive `self` by reference. An unsized array parameter `T[]` is a view, so writes reach the caller.
-- Methods are declared outside the struct as `fn Type.method(...)`; a static method (no `self`, called `Type::method()`) is `static fn Type.method(...)`. Methods of a generic struct repeat the type parameters: `fn<T> Box.get(): T` (E138 without them).
+- Methods are declared outside the struct as `fn Type.method(...)`; a static method (no `self`, called `Type::method()`) is `static fn Type.method(...)`. Methods of a generic struct repeat the type parameters: `fn<T> Box.get(): T` (E138 without them). A method that does not name them all binds its leading type parameters to the struct's by position (`fn<U> Wrap.pick(x: U)` on a `Wrap<int>` takes an `int`).
 - Structs are built only with `T::default()` or `T::new(...)` (when you wrote `fn T.new`). **Struct literals such as `Point { x: 1 }` do not exist** (E113).
 - `::` is for namespaces (modules, enum variants, static methods, constructors), and `.` is for values. `io.printline` is E048, and `p::x` is E029.
 - **Prelude** (no import needed): `int double bool char strings array io math sys`. Functions from `io`, `math` and `sys` can be called bare: `printline`, `print`, `input`, `abs`, `max`, `sqrt`, `exit`, `panic`. Functions from `strings`/`char`/`int`/... are reached as methods (`s.length()`, `c.is_digit()`, `n.abs()`) or qualified (`strings::trim(s)`).
@@ -241,7 +241,7 @@ Comments are `//` only: there are **no `/* */` block comments** (E103). Statemen
 Read `references/porting.md`. In short:
 - map classes to a struct plus `fn Type.method` plus `new`;
 - map exceptions to `error` types plus `!T`/`recover`/`try`;
-- map null to `&?T`, and lambdas to named functions plus function values;
+- map null to `&?T`; a lambda or closure becomes `fn(x: int): int { return ...; }` (it captures the locals it names, by copy; captured state it changes goes through a `heap(...)` reference or a `List`);
 - map dynamic arrays to `List<T>` and dicts to `Map<K, V>`;
 - map C pointers to `&T`, `&?T` or indices into a `List`.
 

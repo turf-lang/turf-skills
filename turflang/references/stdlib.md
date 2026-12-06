@@ -265,6 +265,7 @@ Growable array. `mut l: List<int> = List<int>::default();`. **Gotchas:** `for x 
 | `get(i: int): T` / `set(i: int, value: T): void` | `0 <= i < length()` only (negative panics) |
 | `l[i]` / `l[i] = v` | `-length() <= i < length()`; negative counts from end; panics otherwise |
 | `copy(): List<T>` | independent, shallow-by-value |
+| `List::from(items: T[]): List<T>` | static; `List::from([1, 2, 3])` is a `List<int>` |
 | `sort(cmp: fn(T, T): int): void` | in place, stable insertion sort O(n^2); cmp returns <0/0/>0 |
 | `binary_search(target: T, cmp: fn(T, T): int): int` | index or `-1`; list MUST be pre-sorted by same cmp (unchecked) |
 | `find(predicate: fn(T): bool): int` | first matching index or `-1` |
@@ -359,6 +360,7 @@ Same key rules as Map. `Set<T>::default()`, e.g. `Set<string>::default()`.
 | `remove(item: T): bool` | true if it was present; last element takes freed slot |
 | `length(): int` | |
 | `copy(): Set<T>` | |
+| `Set::from(items: T[]): Set<T>` | static; first-seen order, repeats kept once |
 | `s[i]` | read-only, `0 <= i < length()` (NO negatives), panics out of range; `s[i] = v` is E056 |
 
 ## hashing   (`import hashing;`)

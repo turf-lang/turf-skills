@@ -1,6 +1,6 @@
 # Turf error-code index
 
-Turf compiler diagnostics carry stable identifiers `E001` through `E197`: a code is never reassigned, and retired codes are kept so old logs still resolve. The code appears in the diagnostic header, for example `── error at line 4, col 18 [E001 · array bounds]`, as `[E0NN · name]` (the code's registered name; the wording around it is not part of the promise, the code is). Run `turf explain E0NN` (or `turfc --explain E0NN`) to print the full page: what it means, a wrong example and the fix. Below, codes are grouped by category (the compiler's `SLM::ErrorCategory`, shown as `UPPER_CASE`; the diagnostic header prints it lowercased with spaces). "Class name" is the compiler's error class for the code. Rows marked "Warning" do not stop compilation by default; only a warning code has a lint level (`--allow E163`, `--warn E163`, `--deny E163`, or a `[lints]` table in `turf.toml`; see `diagnostics.md`), and a denied warning is an error. Every warning has a code and prints it in its header. 197 codes in all: 191 are active (48 of them warnings: E074, E075, E094, E152-E172 and E174-E197); 6 are retired (see the retired table). Warnings E174-E194 start at lint level `allow` (reported only after `--warn E0NN`/`--deny E0NN` or a `[lints]` entry); E195-E197 and every older warning start at `warn`. Facts come from `docs/errors/codes/E0NN.txt`; class names and categories come from `src/diagnostics/ErrorCodes.h`, because the code pages themselves carry no header.
+Turf compiler diagnostics carry stable identifiers `E001` through `E208`: a code is never reassigned, and retired codes are kept so old logs still resolve. The code appears on the diagnostic's code line, for example `error [E001] array bounds · oob.tr:4:18`, as `[E0NN]` followed by the code's registered name (the wording around it is not part of the promise, the code is). Run `turf explain E0NN` (or `turfc --explain E0NN`) to print the full page: what it means, a wrong example and the fix. Below, codes are grouped by category (the compiler's `SLM::ErrorCategory`, shown as `UPPER_CASE`; `--diagnostics=json` prints it lowercased with spaces as `category`). "Class name" is the compiler's error class for the code. Rows marked "Warning" do not stop compilation by default; only a warning code has a lint level (`--allow E163`, `--warn E163`, `--deny E163`, or a `[lints]` table in `turf.toml`; see `diagnostics.md`), and a denied warning is an error. Every warning has a code and prints it on its code line. 208 codes in all: 202 are active (48 of them warnings: E074, E075, E094, E152-E172 and E174-E197); 6 are retired (see the retired table). Warnings E174-E194 start at lint level `allow` (reported only after `--warn E0NN`/`--deny E0NN` or a `[lints]` entry); E195-E197 and every older warning start at `warn`. Facts come from `docs/errors/codes/E0NN.txt`; class names and categories come from `src/diagnostics/ErrorCodes.h`, because the code pages themselves carry no header.
 
 ## TYPE_MISMATCH (Type mismatch)
 
@@ -21,6 +21,8 @@ Turf compiler diagnostics carry stable identifiers `E001` through `E197`: a code
 | E149 | LiteralNeverConvertsError | String literal that always fails run-time conversion, e.g. `"abc" to int`, `"Purple" to Color`. | Write the value: `42`, `Color::Green`; use `strings::parse_int` / `parse_double` with `recover`. |
 | E177 | TypeArgsFromContextWarning | Warning (starts at `allow`): a generic construction takes its type arguments from the context, `mut l: List<int> = List::default();` (3.0 makes it an error). | Write them where it is built, `List<int>::default()`; the `Fix:` does. A constructor whose own arguments fix every type argument (`Box::new(5)`) does not warn. |
 | E181 | IntToDoublePrecisionWarning | Warning (starts at `allow`): an `int` converted to `double` that the compiler cannot prove is within ±2^53. | Keep it an `int`, keep it within ±9007199254740992 before converting, or turn the check off with `--allow E181` where approximate is fine. |
+| E200 | CapturingLambdaToCError | A lambda that captures locals passed directly to an `extern fn` parameter of function type; C has no place for captured values. | Pass a named function or a lambda using only its parameters; pass context through the C function's own arguments. |
+| E203 | AssignmentInConditionError | `=` in an `if`/`while` condition whose value is not a `bool`: `if x = 5`. | `==`. (A `bool` assignment, `if b = true`, compiles.) |
 
 ## UNDECLARED_VAR (Undeclared variable / unknown name)
 
@@ -90,7 +92,7 @@ Turf compiler diagnostics carry stable identifiers `E001` through `E197`: a code
 | E101 | InvalidCharLiteralError | Char literal empty or holding more than one character (`''`, `'ab'`). | Use exactly one char `'a'`, or a string `"ab"`; `'\''` for a quote. |
 | E102 | MissingSemicolonError | Statement not ended with `;` (reported at the next statement's start). | Add `;` at the end of the line above the reported position. |
 | E103 | UnexpectedTokenError | Token that cannot appear here: missing operand (`mut x: int = ;`), stray `;`, keyword as value, `static` written both before `fn` and after the parameters. | Delete the stray token or add the missing operand; check earlier lines for an unclosed bracket. |
-| E104 | UnclosedDelimiterError | `(`, `[`, `{` or `<` never closed, e.g. `add(1, 2;`. | Add the missing closing bracket; for `{` the error points at the unclosed opener. |
+| E104 | UnclosedDelimiterError | `(`, `[`, `{` or `<` never closed, e.g. `add(1, 2;`. | Add the missing closing bracket. The error points at the unclosed opener: a `(` at the `(`; a `{` at the block the indentation shows was left open, with the `}` that closed it instead as a note. |
 | E105 | MissingCommaError | Missing comma between list items (struct fields, enum variants, call args, array items). | Add commas between items: `add(1, 2)`; or close the list if it should end. |
 | E106 | MissingColonError | Missing `:` before a return type, or in a parameter or struct field. | Write `fn add(a: int, b: int): int`, `name: string`, `age: int`; for a missing return type apply the `Fix:` (`: void` or the type the body returns). |
 | E107 | MissingOpeningDelimiterError | Missing `{` for a block body or `(` for a parameter list; braceless `if x > 0 return 1;`. | Always use braces: `if x > 0 { return 1; }`; write `fn main(): int`. |
@@ -103,6 +105,13 @@ Turf compiler diagnostics carry stable identifiers `E001` through `E197`: a code
 | E174 | DecimalLiteralReceiverWarning | Warning (starts at `allow`): a decimal literal is a call receiver without parentheses (`1.5.floor()`, `2.0.f()`, `1e3.f()`). | `(1.5).floor()`; the `Fix:` writes the parentheses. `1.twice()` and `(1.5).f()` do not warn. |
 | E175 | StaticAfterParametersWarning | Warning (starts at `allow`): `static` written after the parameter list, `fn T.m() static: R`. | `static fn T.m(): R` (`pub static fn`); the `Fix:` moves the word. |
 | E176 | ExportImmutWarning | Warning (starts at `allow`): `export immut NAME ...`, the old spelling of `pub immut`. | `pub immut NAME: T = v;`; the `Fix:` replaces `export` with `pub`. |
+| E201 | MissingDeclarationKeywordError | A declaration with no `mut`/`immut`: `x: int = 5;`. | `mut x: int = 5;` if `x` is assigned again later, else `immut x: int = 5;`. |
+| E202 | ForeignDeclarationError | Another language's declaration: `let`, `var`, `const`, `val`, `auto`, `let mut`, `x := 5`. | `mut` (`var`, `let mut`) or `immut` (`const`, `val`); `let`/`auto`/`:=` by whether it is assigned again. `const int x` → `immut x: int`. |
+| E204 | TypeBeforeNameError | The type before the name: `int x = 5;`, `mut int x`, `fn f(int a)`, `T x`, a field `int count;`, `Point p = ...`. | `name: Type` everywhere; a variable also needs `mut`/`immut`; fields are separated by `,`. |
+| E205 | CStyleCastError | A conversion written as a cast: `(int)x`, `int(x)`, `float(n)`. | `x to int`, in parentheses inside a larger expression: `"n=" + (n to string)`. |
+| E206 | ArrowReturnTypeError | `fn f() -> int`: `->` before a return type. | `fn f(): int`. |
+| E207 | WordOperatorError | `and`, `or`, `not` as operators. | `&&`, `||`, `!x`. |
+| E208 | BraceArrayLiteralError | An array literal in braces: `= {1, 2, 3}`. | `[1, 2, 3]`. |
 
 ## ARITHMETIC (Arithmetic and literal range)
 
@@ -189,7 +198,7 @@ Turf compiler diagnostics carry stable identifiers `E001` through `E197`: a code
 | E117 | InvalidErrorDeclarationError | `error` declaration mixing bare `;` form with a `{ ... }` variant list. | Pick one: `error NotFound;` or `error IOError { NotFound, Closed }`. |
 | E119 | MissingEntryPointError | No `main` function in the compiled file (missing, misspelled, or file is a module). | Define `fn main(): int { return 0; }`; for a module use `turf check --module file.tr`. |
 | E128 | MissingInitializerError | `immutable` without value, or `guess` without initializer or in parameter, return type or field; also an array of non-null references `(&T)[N]` or an unsized local `T[]` with no initializer. | Give a value: `mut x: guess = 5;`; otherwise write the type: `mut x: int;`. |
-| E129 | NothingToInferError | `guess` initializer has no usable type (`null`, void call, `List::default()`), or generic `T` unused in parameters; or a size parameter `N` that no array argument or target type fixes (`mut d = fill(0);`). | State the type: `mut a: &?Point = null;`, `List<int>::default()`, `mut d: int[4] = fill(0);`; use `T` in a parameter. |
+| E129 | NothingToInferError | `guess` initializer has no usable type (`null`, void call, `List::default()`); a call to `fn<T> make(): T` with no `make::<int>()` and no typed place (`mut x = make();`); a generic `T` unused in the whole signature; or a size parameter `N` that no array argument or target type fixes (`mut d = fill(0);`). | State the type: `mut a: &?Point = null;`, `List<int>::default()`, `mut d: int[4] = fill(0);`, `mut x: int = make();`. |
 | E136 | InvalidModuleQualifierError | Two module names in a row, e.g. `mem::io::printline`. | Use the module that has the function: `io::printline("hi")`. |
 | E138 | MissingTypeArgumentsError | Generic type used without type arguments, e.g. `mut b: Box = ...`, or `Box::default()` used directly as a receiver (`Box::default().get()`), where nothing says which `Box`. | Give type arguments: `Box<int>`; methods of generic structs repeat parameters: `fn<T> Box.get(): T`. |
 | E145 | ModuleNotImportedError | `module::name` spelled in a file that never imported the module itself. | Add the exact import the error prints, e.g. `import list;`; `import list::List;` does not allow `list::List`. |
@@ -203,6 +212,7 @@ Turf compiler diagnostics carry stable identifiers `E001` through `E197`: a code
 | E178 | UnusedPrivateFunctionWarning | Warning (starts at `allow`): a private function or method nothing in its file calls, names as a value or calls through UFCS. `main`, operators, `extern fn`, `@test` and the stdlib are exempt. | Remove it, call it, or mark it `pub` if another module should. |
 | E179 | UnusedImportWarning | Warning (starts at `allow`): an `import` nothing in its file uses. Prelude modules are never reported. | Remove the line (the `Fix:` does). |
 | E180 | UnusedPubInBinaryWarning | Warning (starts at `allow`): a `pub` function in a program's root file (the one with `main`) that nothing calls; nothing imports that file. | Remove it or call it. A library module's `pub` functions are never reported. |
+| E198 | CapturedVariableAssignmentError | Inside a lambda, an assignment (`=`, `+=`, `++`) to a local it captured, or to a field or element of a captured struct or array: the lambda has its own copy. | Capture a `&T` from `heap(...)` or a `List` and write through it, or return the new value. |
 
 ## FUNCTION_SIGNATURE (Function signature)
 
@@ -236,6 +246,7 @@ Turf compiler diagnostics carry stable identifiers `E001` through `E197`: a code
 | E192 | IntToPointerCastWarning | Warning (starts at `allow`): an integer converted to a pointer (`4096 to int*`). | Get the pointer from what it points to (`&x`, an allocation) or write `null`. |
 | E193 | UnneededUnsafeBlockWarning | Warning (starts at `allow`): an `unsafe { }` block that holds no raw-pointer declaration, cast or dereference. | Remove the `unsafe { }` and keep its statements. |
 | E194 | LargeUnsafeBlockWarning | Warning (starts at `allow`): an `unsafe { }` block of more than 40 statements, nested blocks included. | Keep only the raw-pointer operations inside it; move the rest out or into a function. |
+| E199 | StackReferenceCaptureError | A lambda captures `&local` (or a struct holding one) or a `T[]` parameter; the lambda can outlive that storage. | Capture `heap(value)`'s reference, or the value itself; copy slice elements into a `List`. |
 
 ## GENERAL (General)
 
@@ -436,9 +447,11 @@ immutable PI: double = 3.14159;
 // wrong
 mut a: guess = null;
 mut c: guess = List::default();
+mut e = make();          // fn<T> make(): T
 // right
 mut a: &?Point = null;
 mut c: List<int> = List<int>::default();
+mut e: int = make();
 ```
 
 ### E110 ExpectedKeywordError: A specific word or symbol is missing (message names it)

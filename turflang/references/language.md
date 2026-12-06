@@ -161,6 +161,7 @@ fn main(): int {
   - they do **not** run on a panic;
   - you cannot defer a block or a declaration;
   - a deferred statement cannot `return`/`break`/`continue` out of itself (E083) or use `try` (E095). Resolve fallible cleanup inside it: `defer close(f) recover run { ... };`;
+  - a deferred statement is never itself a `defer` (`defer defer x = 1;` is E103; `Fix:` removes one); a loop inside a deferred statement may `defer` in its own body;
   - a deferred loop needs a `;` after its `}`.
 
 ## 6. `compare` and patterns
@@ -318,7 +319,16 @@ fn main(): int {
 - **Function values:** `fn(A, B): R`. You can pass, store, return and put them in arrays: `(fn(int): int)[2]`.
   - They must be plain names that are visible bare. Overloaded names are E125, and qualified names like `m::f` are E137 (import the name or wrap it).
   - A generic function can be used as a value where the target function type fixes `T`.
-  - There are **no lambdas or closures**. State must travel as explicit arguments or struct fields.
+- **Lambdas:** `fn(x: int): int { return x + 1; }` is an expression whose value is a function value. Store it (`immut inc = fn(x: int): int { return x + 1; };`), pass it (`fold(xs, fn(a: int, b: int): int { return a + b; }, 0)`), or put it in a field.
+  - Every parameter has a type, the return type is written, and the body is a block with `return`. There is no arrow form and no implicit return: `(x) => x + 1`, `|x| x + 1`, `lambda x: x + 1` and `fn(...): T => e` are errors whose hint shows the `fn` form.
+  - A lambda **captures** the locals and parameters of the enclosing function (`self` too) that it names: it keeps its own copy of each, taken when the lambda is created, so it can be returned (`fn make_adder(n: int): fn(int): int { return fn(x: int): int { return x + n; }; }`). Later changes to the local are not seen.
+  - A number, struct or fixed array is copied; a `&T`, a collection (`List`, `Map`, ...) or a string is copied as a handle to the same object.
+  - Assigning to a captured name, or to a field or element of a captured struct or array, is E198. To share state the lambda changes, capture a `&T` from `heap(...)` or a `List` and write through it.
+  - Capturing `&local` (or a struct holding one) or a `T[]` parameter is E199. Use `heap(...)`.
+  - No type parameters of its own (`fn<T>(` is E108). Inside a generic function it can use that function's `T`.
+  - A lambda has no name, so it cannot call itself. Use a named function for recursion. Diagnostics call it "the lambda at line N".
+  - A lambda that captures nothing is one plain function pointer, like a named function's, so it can go to an `extern fn` that takes a function type. A capturing one written there is E200; one passed through a variable panics at run time.
+  - `==` on function values is identity: the same code and the same captured values (a copy of a closure equals it).
 - **UFCS:** `x.f(args)` calls `f(x, args)` when `x`'s type has no method named `f`.
   - The receiver must match the first parameter exactly (except that `T[N]` fits `T[]`). Other arguments may widen.
   - Dot syntax reaches any visible (`pub`) free function in the program, not only those imported by this file.
@@ -502,10 +512,10 @@ fn main(): int {
 - **Monomorphized:** each instantiation is compiled and type-checked on its own, with no boxing. `sizeof(T)` is the real size. Unused instantiations are never compiled.
 - **Declaration:** `fn<T, U> f(...)`, `struct S<T> { }`, `fn<T> S.method()` (the receiver is the struct, never a type parameter: `fn<T> T.m()` is E131), `operator<T> + (...)`. A method can add type parameters of its own: `fn<A, B, U> Pair.pick(x: U): U`.
 - **Inference only:**
-  - For functions, type arguments are inferred from the arguments. Every type parameter must appear in the parameter list (`fn<T> make(): T` is E129). Arguments must agree exactly, with no widening (`pair(1, 2.5)` is E056).
-  - For generic structs, type arguments come from the declared type of the destination (variable, field, parameter, return, element).
+  - For functions, type arguments are inferred from the arguments. Arguments must agree exactly, with no widening (`pair(1, 2.5)` is E056). A type parameter only the return type mentions (`fn<T> make(): T`, `fn<T> parse(s: string): !T`) comes from written type arguments (`make::<int>()`) or from the type the result goes into (`mut n: int = make();`, an assignment, a `return`, a single candidate's parameter, through `try`/`recover`); with neither (`mut x = make();`) the call is E129. A type parameter mentioned nowhere in the signature is E129 at the declaration.
+  - For generic structs, type arguments come from the declared type of the destination (variable, field, parameter, return, element), or with none, from a `::new(...)` call's own arguments.
   - **Size parameters:** `fn<T, N: size> fill(value: T): T[N] { mut r: T[N]; for i in 0..N { r[i] = value; } return r; }`. `N` is an array length that reads as an `int` in the body and is a free-function-only parameter. A call gets `N` from an array argument (`reversed(a)`) or else from the type the result goes into: a written declaration type, an assignment target, a non-generic parameter, a `return` with a written return type (`mut z: int[8] = fill(0);`). Nothing gives `N` (`mut d = fill(0);`, a bare `fill(0);`): E129. `N` on a struct, method or operator, `N` used as a type, a same-named value parameter, or `N = 3` / `N++` / `&N`: E150. Copy it to change it: `mut n: int = N;`.
-  - **Type arguments are written where a generic value is built.** A construction that takes them only from the declared type (`mut p: Pair<int, string> = Pair::default();`, also an assignment, return or argument) still compiles in 2.3 but is warning E177, and `Fix:` writes them in; 3.0 makes it an error. A constructor whose own arguments fix every type argument (`Box::new(5)` for `fn<T> Box.new(v: T)`) does not warn.
+  - **Type arguments are written where a generic value is built.** A construction that takes them only from the declared type (`mut p: Pair<int, string> = Pair::default();`, also an assignment, return or argument) still compiles in 2.3 but is warning E177, and `Fix:` writes them in; 3.0 makes it an error. A constructor whose own arguments fix every type argument (`Box::new(5)` for `fn<T> Box.new(v: T)`) does not warn, and with no declared type it is inferred from them: `mut b = Box::new(42);` is `Box<int>`, `Pair::new("a", 1)` is `Pair<string, int>` (a declared type still wins). `List::from([1, 2, 3])` / `Set::from([...])` carry the element type.
   - **Written type arguments** go after `::` at the use: `List<int>::default()`, `Box<int>::new(1)`, `identity::<int>(7)`, `second::<int, string>(1, "b")`, `x.twice::<int>()`, and `identity::<int>` as a function value. A size parameter is not written (`fill::<double>(1)` writes `T` only). `f<int>(x)` without the `::` is E110.
   - Generic types without arguments are E138; the wrong argument count is E148.
 - **No constraints or traits:** the body may use any operation; the instantiation fails at your call site if `T` lacks it. The error is the normal code (E124, E057, E068, E131), with `Note:` lines showing the instantiation chain. To accept types without an operation, take a function parameter.
